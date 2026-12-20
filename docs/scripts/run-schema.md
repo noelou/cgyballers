@@ -34,4 +34,4 @@ reference a file next to your code.
 already has tables it fails immediately with
 `relation "teams" already exists` and changes nothing. It can't wipe data.
 Changing the schema of a database that already has data is a different job;
-see "Database schema changes" in [`DEPLOYING-CHANGES.md`](../DEPLOYING-CHANGES.md).
+see "Database schema changes" in [`../deploy/02-deploying-changes.md`](../deploy/02-deploying-changes.md).

@@ -84,7 +84,7 @@ copy of live data and shouldn't be committed.
 **Safety:** it only changes the database named in `-d`, on your laptop. It
 can't change live. Just never run it on the droplet itself, where
 `cgyballers` **is** the live database (restoring a backup there is covered
-in [`DEPLOYING-CHANGES.md`](../DEPLOYING-CHANGES.md) → "Restoring").
+in [`../deploy/02-deploying-changes.md`](../deploy/02-deploying-changes.md) → "Restoring").
 
 *Tested on 2026-10-06: the restored copy matched live row for row, the API
 served every page from it, and `--clean` correctly replaced edited data.*

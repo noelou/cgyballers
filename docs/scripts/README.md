@@ -33,6 +33,8 @@ only when you need that script.
 | [Copy live data to your laptop](./copy-live-data.md) | Not a script: loads last night's backup into your local database with `pg_restore` | New computer, or to make local match live | ⚠️ **Replaces** your whole local database |
 | [`scripts/push-boxscores.mjs`](./push-boxscores.md) | Copies box scores you entered and checked locally up to the live site | After entering games locally (run with `--check` first) | Safe (never replaces a live box score unless you add `--overwrite`) |
 | [`scripts/backup.sh`](./backup.md) | Nightly backup of the live database and uploaded photos | Automatically every night, on the droplet | Safe (only deletes its own backups older than 14 days) |
+| [`scripts/recap.mjs`](../ai/02-recap.md) | Writes a short AI recap of a played game (prints it, posts nothing) | After a game's box score is entered | Safe (reads the live API only) |
+| [`scripts/preview.mjs`](../ai/03-preview.md) | Writes a short AI preview of an upcoming playoff game | Before a playoff game | Safe (reads the live API only) |
 | [`server/`](./server.md) | The API server: the one script that keeps running (entry point `server/index.mjs`) | Via `npm run server` locally, `pm2` in production | — |
 
 > **Golden rule:** every script that touches the database uses whatever
@@ -68,11 +70,13 @@ node scripts/create-user.mjs their-name "their-password"
 
 ## See also
 
-- [`SERVER-FLOW.md`](../SERVER-FLOW.md): how a request travels through
+- [`../ai/`](../ai/README.md): the AI scripts (`recap.mjs`, `preview.mjs`,
+  `ollama.mjs`) have their own folder, including how to install Ollama
+- [`../architecture/server-flow.md`](../architecture/server-flow.md): how a request travels through
   the API server, step by step, plus a table of every route
-- [`APP-STRUCTURE.md`](../APP-STRUCTURE.md): what each folder is for, and
+- [`../architecture/app-structure.md`](../architecture/app-structure.md): what each folder is for, and
   what starts first
-- [`BACKEND_SETUP.md`](../BACKEND_SETUP.md): why the backend exists, auth
+- [`backend-setup/`](../backend-setup/README.md): why the backend exists, auth
   explained, and one request traced through every file
-- [`DEPLOYING-CHANGES.md`](../DEPLOYING-CHANGES.md): shipping a change to
+- [`../deploy/02-deploying-changes.md`](../deploy/02-deploying-changes.md): shipping a change to
   production, and handling database schema changes safely

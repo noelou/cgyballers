@@ -6,7 +6,7 @@ the app starts, since two independent programs (the frontend and the API)
 run side by side, not one calling the other.
 
 For the backend's internal logic (endpoints, auth, database) in more
-depth, see [`BACKEND_SETUP.md`](./BACKEND_SETUP.md). This doc is the
+depth, see [`backend-setup/`](../backend-setup/README.md). This doc is the
 higher-level map: where everything lives, and in what order it runs.
 
 ## The seven top-level folders
@@ -49,7 +49,7 @@ output** — things that get served or copied, not edited as code.
 | `scripts/test-db.mjs` | Manual connectivity check — confirms `pool` can reach Postgres |
 | `scripts/push-boxscores.mjs` | Copies box scores entered and checked locally up to the live site, through the live API |
 
-Each of these is explained line by line in [`docs/scripts/`](./scripts/README.md), one page per script.
+Each of these is explained line by line in [`docs/scripts/`](../scripts/README.md), one page per script.
 
 ## What executes first? Two different answers, for two different setups
 
@@ -91,7 +91,7 @@ visit — they were started once and just keep running):
 
 There's no dev server or Vite proxy in production — `npm run build` ahead
 of time already turned `src/` into static files in `dist/`, and Nginx's
-config (`docs/DEPLOYMENT.md`) points straight at them:
+config (`docs/deploy/03-first-time-setup.md`) points straight at them:
 
 ```
 root /opt/cgyballers/dist;
@@ -119,13 +119,13 @@ forwarding to the process that was started once, ahead of time, by `pm2`.
 
 ## See also
 
-- [`scripts/`](./scripts/README.md) — every script and `npm run` command
+- [`scripts/`](../scripts/README.md) — every script and `npm run` command
   explained line by line, with when (and when not) to run each
-- [`BACKEND_SETUP.md`](./BACKEND_SETUP.md) — the backend's internal
+- [`backend-setup/`](../backend-setup/README.md) — the backend's internal
   layers (auth, database, endpoints) in depth, plus a request traced
   through every file for one admin action
-- [`DEPLOYING-CHANGES.md`](./DEPLOYING-CHANGES.md) — the routine for
+- [`../deploy/02-deploying-changes.md`](../deploy/02-deploying-changes.md) — the routine for
   shipping a change through local → GitHub → droplet, and which of
   `npm run build` / `pm2 restart` a given change actually needs
-- [`DEPLOYMENT.md`](./DEPLOYMENT.md) — the full Nginx config and the
+- [`../deploy/03-first-time-setup.md`](../deploy/03-first-time-setup.md) — the full Nginx config and the
   one-time droplet setup this doc references

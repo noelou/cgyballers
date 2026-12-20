@@ -63,6 +63,8 @@ wrote).
 |---|---|---|
 | `package.json` | The shopping list | Which packages the project needs, plus short commands like `npm run server` |
 | `npm install` | Going shopping | Reads the list and downloads everything |
+| `package-lock.json` | The receipt | The **exact** version of every package that was bought. Committed to git, so every machine gets the same ones |
+| `npm ci` | Shopping from the receipt | Installs exactly what the receipt says. Used on the droplet |
 | `node_modules/` | The storeroom | Where the downloaded packages are kept. Huge, never edited by hand, not in git |
 
 From our shopping list, these are used **by Node** (the API and scripts):

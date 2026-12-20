@@ -37,5 +37,5 @@ Requests` after a few failures for some minutes (e.g. the
 **Now:** responses don't set headers like `Content-Security-Policy`,
 `X-Frame-Options` or `Strict-Transport-Security`.
 
-**The fix:** add them in the Nginx config (see `DEPLOYMENT.md`, step 9)
+**The fix:** add them in the Nginx config (see `deploy/03-first-time-setup.md`, step 9)
 or with the `helmet` package in `server/index.mjs`.

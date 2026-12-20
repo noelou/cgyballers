@@ -2,9 +2,9 @@
 
 Status as of 2026-09-20: **live in production** at
 `https://cgyballers.gacs.me`. The droplet, DNS, and HTTPS are all set up —
-see [`DNS-SUBDOMAIN-SETUP.md`](./DNS-SUBDOMAIN-SETUP.md) for how the domain
+see [`04-dns-subdomain-setup.md`](./04-dns-subdomain-setup.md) for how the domain
 was connected. For pushing *new* code changes to this server going
-forward, see [`DEPLOYING-CHANGES.md`](./DEPLOYING-CHANGES.md) instead of
+forward, see [`02-deploying-changes.md`](./02-deploying-changes.md) instead of
 redoing the steps below — this file is the one-time initial setup record.
 
 ## Server info
@@ -40,14 +40,14 @@ sudo -u postgres psql
 cd /opt
 git clone -b vue3-migration https://github.com/noelou/cgyballers.git
 cd cgyballers
-npm install
+npm ci        # exact versions from package-lock.json (see 02-deploying-changes.md → "Why npm ci")
 
 # 6. Production .env (create with `nano .env`, see gotcha #2 about verifying it saved)
 #   DATABASE_URL=postgres://postgres:PASSWORD@localhost:5432/cgyballers
 #   NODE_ENV=production
 
 # 7. Build the DB + load data, from the latest backup copied to your computer
-#    (see DEPLOYING-CHANGES.md → Backups; a new droplet has no backups of its own).
+#    (see 02-deploying-changes.md → Backups; a new droplet has no backups of its own).
 #    From your computer: scp db-YYYY-MM-DD_HHMM.dump root@<droplet-ip>:/root/
 #    The backup creates the tables and includes the admin logins, so no
 #    run-schema.mjs or create-user.mjs is needed.
@@ -144,7 +144,7 @@ ufw default allow outgoing
 ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp
 ufw --force enable
 
-# 12. Nightly backups (added 2026-09-29) — see DEPLOYING-CHANGES.md → "Backups"
+# 12. Nightly backups (added 2026-09-29) — see 02-deploying-changes.md → "Backups"
 #   /etc/cron.d/cgyballers-backup:
 #   0 19 * * * root /opt/cgyballers/scripts/backup.sh >> /var/log/cgyballers-backup.log 2>&1
 ```
@@ -216,13 +216,13 @@ Nothing from the original setup — all done as of 2026-09-20:
 
 1. ~~Point the GoDaddy domain at `159.223.81.97`~~ — done via a subdomain,
    `cgyballers.gacs.me`. Details in
-   [`DNS-SUBDOMAIN-SETUP.md`](./DNS-SUBDOMAIN-SETUP.md).
+   [`04-dns-subdomain-setup.md`](./04-dns-subdomain-setup.md).
 2. ~~Enable HTTPS~~ — done via Certbot, also covered in that same doc.
 3. ~~Final end-to-end test~~ — confirmed public pages and admin login work
    over HTTPS on the real domain.
 
-See also [`STATIC-ASSET-ROUTE-COLLISIONS.md`](./STATIC-ASSET-ROUTE-COLLISIONS.md)
+See also [`05-bug-static-asset-routes.md`](./05-bug-static-asset-routes.md)
 for a production bug that came up right after launch (folders under
 `public/` that happened to share a name with an app route), and
-[`DEPLOYING-CHANGES.md`](./DEPLOYING-CHANGES.md) for the routine you'll
+[`02-deploying-changes.md`](./02-deploying-changes.md) for the routine you'll
 use every time from now on to ship new changes here.

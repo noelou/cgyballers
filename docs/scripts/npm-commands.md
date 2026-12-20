@@ -41,7 +41,7 @@ Runs `node server/index.mjs`, which starts the Express API on port 3001
 
 In production, `pm2` runs this same file and keeps it alive (restarting it
 if it crashes). That's why deploying a server change needs
-`pm2 restart cgyballers-api`; see [`DEPLOYING-CHANGES.md`](../DEPLOYING-CHANGES.md).
+`pm2 restart cgyballers-api`; see [`../deploy/02-deploying-changes.md`](../deploy/02-deploying-changes.md).
 
 ## `npm run build`: produce the production website
 

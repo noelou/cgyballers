@@ -1,11 +1,11 @@
 # Deploying changes to production
 
-The one-time setup (`DEPLOYMENT.md`) is already done — the site is live
+The one-time setup (`03-first-time-setup.md`) is already done — the site is live
 at `https://cgyballers.gacs.me`. This doc is the routine you follow
 **every time** you have new changes to ship, from now on.
 
 New to all this? Start with
-[`HOW-THE-LIVE-SITE-WORKS.md`](./HOW-THE-LIVE-SITE-WORKS.md): a plain-language
+[`01-how-the-live-site-works.md`](./01-how-the-live-site-works.md): a plain-language
 tour of how the server fits together (Nginx, API, database, firewall,
 backups), with what changed on 2026-09-29.
 
@@ -72,14 +72,48 @@ touched:
 |---|---|
 | Anything in `src/`, `public/`, or `index.html` (frontend) | `npm run build` — rebuilds `dist/`, which Nginx serves. **Nothing shows up live without this.** |
 | `server/index.mjs` or anything it imports (e.g. `src/utils/*.js`) | `pm2 restart cgyballers-api` |
-| `package.json` (new dependency added) | `npm install` (before building/restarting) |
+| `package.json` / `package-lock.json` (a package added, removed or updated) | `npm ci` (before building/restarting). See "Why `npm ci`" below |
 | `.env` (new/changed environment variable) | Don't just `pm2 restart` — it doesn't reliably pick up env changes. Instead: `pm2 kill && pm2 start server/index.mjs --name cgyballers-api && pm2 save` |
 | `db/schema.sql` (new table/column) | No automatic step — see "Database schema changes" below, this needs care |
 | `src/data/teams.json` or `news.json` | Some pages import these at build time, so `npm run build`. They don't change the database; data in the database is edited through the admin panel |
 
 When in doubt, it's always safe to run all three:
 ```bash
-npm install && npm run build && pm2 restart cgyballers-api
+npm ci && npm run build && pm2 restart cgyballers-api
+```
+
+### Why `npm ci`, not `npm install`, on the droplet
+
+`package-lock.json` records the **exact** version of every package your
+laptop used. The droplet should get exactly the same ones.
+
+| | `npm install` | `npm ci` |
+|---|---|---|
+| Follows the lockfile | Loosely; may pick newer versions | **Exactly** |
+| Changes `package-lock.json` | Sometimes | **Never** |
+| `node_modules/` | Updates what's there | Deletes it and installs fresh (a bit slower) |
+| Use it | On your **laptop**, to add or update a package | On the **droplet**, every deploy |
+
+Like a recipe: `npm install` is cooking from memory, `npm ci` is following
+the written recipe exactly. On the live site you want the recipe.
+
+**Adding a package** (e.g. `npm install some-package`) always happens on
+your laptop. That updates both `package.json` and `package-lock.json`.
+Commit **both**, push, then `npm ci` on the droplet.
+
+**If `npm ci` stops with "package.json and package-lock.json are not in
+sync":** someone edited `package.json` without updating the lockfile. On
+your laptop run `npm install`, commit the updated `package-lock.json`,
+push, then pull and `npm ci` again on the droplet. Nothing on the live
+site has changed at that point. `npm ci` checks this before it deletes
+anything.
+
+**If `git pull` says `package-lock.json` "would be overwritten":** an
+older `npm install` on the droplet changed it. The copy in git is the
+right one, so throw away the droplet's change, then pull again:
+```bash
+git checkout -- package-lock.json
+git pull origin vue3-migration
 ```
 
 ## Step 6 — Verify
@@ -93,7 +127,7 @@ curl -I https://cgyballers.gacs.me/          # 200, site responding
 Then actually open `https://cgyballers.gacs.me` in a browser and click
 through whatever you changed. For anything involving direct-URL loads
 (not just in-app navigation), also try a hard refresh on a couple of
-pages — see `STATIC-ASSET-ROUTE-COLLISIONS.md` for why that specifically
+pages — see `05-bug-static-asset-routes.md` for why that specifically
 matters here.
 
 ## Database schema changes — handle with care
@@ -126,7 +160,7 @@ If you need to add a new column/table:
   --nostream` for errors.
 - **A page 403s or 404s only when loaded directly / refreshed, but works
   via in-app navigation** — check for a folder under `public/` that
-  shares a name with a route. See `STATIC-ASSET-ROUTE-COLLISIONS.md`.
+  shares a name with a route. See `05-bug-static-asset-routes.md`.
 - **Data you entered isn't showing up** — check you entered it on the
   right site (local vs. production — they're separate databases, see
   above).

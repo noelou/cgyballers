@@ -8,9 +8,9 @@ server. It doesn't go line by line. It answers three questions:
 3. How do the three most important kinds of request (public read, login,
    admin save) travel from the browser to the database and back?
 
-Read [`BACKEND_SETUP.md`](./BACKEND_SETUP.md) first if words like
+Read [`backend-setup/`](../backend-setup/README.md) first if words like
 "Postgres", "API" or "session" are new. For a map of the files, see
-[`scripts/server.md`](./scripts/server.md). Keep the `server/` folder and
+[`scripts/server.md`](../scripts/server.md). Keep the `server/` folder and
 `db/schema.sql` open next to this doc while you read.
 
 The server is split into a few files: `server/index.mjs` (the entry point),
@@ -328,10 +328,10 @@ and `npm run server` again.
 
 ## See also
 
-- [`BACKEND_SETUP.md`](./BACKEND_SETUP.md): why the backend exists, terms
+- [`backend-setup/`](../backend-setup/README.md): why the backend exists, terms
   explained
-- [`scripts/node-basics.md`](./scripts/node-basics.md): Node basics (`$1` placeholders, pool vs.
-  client, upsert); the other scripts are in [`scripts/`](./scripts/README.md)
-- [`APP-STRUCTURE.md`](./APP-STRUCTURE.md): folders, and what runs in
+- [`scripts/node-basics.md`](../scripts/node-basics.md): Node basics (`$1` placeholders, pool vs.
+  client, upsert); the other scripts are in [`scripts/`](../scripts/README.md)
+- [`app-structure.md`](./app-structure.md): folders, and what runs in
   which terminal
 - `db/schema.sql`: the tables every query in the server reads and writes

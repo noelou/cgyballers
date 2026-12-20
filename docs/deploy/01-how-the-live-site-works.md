@@ -11,11 +11,11 @@ something.
 
 Related docs (more detailed, more technical):
 
-- [`DEPLOYING-CHANGES.md`](./DEPLOYING-CHANGES.md): the routine for shipping
+- [`02-deploying-changes.md`](./02-deploying-changes.md): the routine for shipping
   code changes, plus **Backups** and **Restoring**
-- [`DEPLOYMENT.md`](./DEPLOYMENT.md): how the server was first set up, and the
+- [`03-first-time-setup.md`](./03-first-time-setup.md): how the server was first set up, and the
   full Nginx config
-- [`DNS-SUBDOMAIN-SETUP.md`](./DNS-SUBDOMAIN-SETUP.md): how the domain points
+- [`04-dns-subdomain-setup.md`](./04-dns-subdomain-setup.md): how the domain points
   at the server
 
 ---
@@ -192,7 +192,7 @@ check**, **How to undo**.
   ls -lh /root/backups/cgyballers/           # the backup files
   ```
 - **How to restore:** see **Restoring** in
-  [`DEPLOYING-CHANGES.md`](./DEPLOYING-CHANGES.md).
+  [`02-deploying-changes.md`](./02-deploying-changes.md).
 - **Limit:** backups are stored **on the droplet itself**. If the whole
   droplet were lost, they'd go with it. Now and then, copy them to your own
   computer (PowerShell):

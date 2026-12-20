@@ -5,7 +5,7 @@
 This is the one script that **keeps running**. It starts, listens on port
 3001, and answers requests until you stop it. The layers (auth, database,
 endpoints) and one request traced end to end are explained in
-[`BACKEND_SETUP.md`](../BACKEND_SETUP.md). This page is a map of the
+[`backend-setup/`](../backend-setup/README.md). This page is a map of the
 `server/` folder, so you know which file to open.
 
 ## The files
@@ -209,4 +209,4 @@ to make new ids.
 | Where | What to do |
 | --- | --- |
 | Locally | `Ctrl+C` in the `npm run server` terminal, then `npm run server` again |
-| Production | `git pull`, then `pm2 restart cgyballers-api` (see [`DEPLOYING-CHANGES.md`](../DEPLOYING-CHANGES.md)). No `npm run build` needed for a server-only change |
+| Production | `git pull`, then `pm2 restart cgyballers-api` (see [`../deploy/02-deploying-changes.md`](../deploy/02-deploying-changes.md)). No `npm run build` needed for a server-only change |

@@ -59,9 +59,9 @@ Each night produces two files in `/root/backups/cgyballers/`:
 
 - The backups are stored **on the droplet itself**. They protect against
   mistakes, not against losing the droplet. Copy them to your computer now
-  and then (see "Backups" in [`DEPLOYING-CHANGES.md`](../DEPLOYING-CHANGES.md)).
+  and then (see "Backups" in [`../deploy/02-deploying-changes.md`](../deploy/02-deploying-changes.md)).
 - **Restoring** a backup is covered step by step in
-  [`DEPLOYING-CHANGES.md`](../DEPLOYING-CHANGES.md) → "Restoring". Take a fresh
+  [`../deploy/02-deploying-changes.md`](../deploy/02-deploying-changes.md) → "Restoring". Take a fresh
   backup before restoring, so the restore itself can be undone.
 
 **Safety:** safe. It only reads the database and writes new backup files.
