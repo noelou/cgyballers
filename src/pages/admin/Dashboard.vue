@@ -1,16 +1,15 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, watch } from 'vue'
+import SeasonSelect from '../../components/SeasonSelect.vue'
+import { useSeasons, seasonQuery } from '../../data/season'
 import TeamBadge from '../../components/TeamBadge.vue'
 import { STAGE_LABELS } from '../../utils/playoffs'
 import { formatDate, formatTime } from '../../utils/date'
 import './Dashboard.css'
 
-const router = useRouter()
-const username = ref('')
+const { active, title } = useSeasons()
 const games = ref([])
 const teams = ref([])
-const playerCount = ref(null)
 const loaded = ref(false)
 
 // Local date (not UTC), so games don't roll over at 8am Philippine time.
@@ -19,25 +18,21 @@ const todayStr = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
   .map((n) => String(n).padStart(2, '0'))
   .join('-')
 
-onMounted(async () => {
-  const meRes = await fetch('/api/me', { credentials: 'include' })
-  if (!meRes.ok) {
-    router.push('/admin/login')
-    return
-  }
-  username.value = (await meRes.json()).username
-
-  const [gamesRes, teamsRes, playersRes] = await Promise.all([
-    fetch('/api/games'),
-    fetch('/api/teams'),
-    fetch('/api/players'),
-  ])
-  games.value = await gamesRes.json()
-  teams.value = await teamsRes.json()
-  playerCount.value = (await playersRes.json()).length
-  loaded.value = true
-  if (!counts.value.needs) tab.value = 'upcoming'
-})
+// Loads the games of the season picked in the header (default: the current one).
+watch(
+  () => active.value?.id,
+  async (id) => {
+    if (id === undefined) return
+    loaded.value = false
+    const [gamesRes, teamsRes] = await Promise.all([fetch(`/api/games?${seasonQuery()}`), fetch(`/api/teams?${seasonQuery()}`)])
+    games.value = await gamesRes.json()
+    teams.value = await teamsRes.json()
+    teamFilter.value = 'all'
+    loaded.value = true
+    tab.value = counts.value.needs ? 'needs' : 'upcoming'
+  },
+  { immediate: true }
+)
 
 const teamById = computed(() => Object.fromEntries(teams.value.map((t) => [t.id, t])))
 
@@ -99,11 +94,6 @@ function dayLabel(date) {
   return formatDate(date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-async function logout() {
-  await fetch('/api/logout', { method: 'POST', credentials: 'include' })
-  router.push('/admin/login')
-}
-
 async function deleteGame(game) {
   const confirmed = confirm(`Delete ${game.homeName} vs ${game.awayName} on ${game.date}? This cannot be undone.`)
   if (!confirmed) return
@@ -122,43 +112,17 @@ async function deleteGame(game) {
     <header class="dash-header">
       <div>
         <div class="eyebrow">Admin</div>
-        <h1 class="dash-title">Dashboard</h1>
-        <p v-if="username" class="dash-user">Logged in as <b>{{ username }}</b></p>
+        <h1 class="dash-title">Games</h1>
+        <p v-if="active" class="dash-user">Showing <b>{{ title }}</b>. New games are added to this season.</p>
       </div>
-      <button class="btn" @click="logout">Log out</button>
+      <router-link to="/admin/games/new" class="btn btn-primary">+ Add game</router-link>
     </header>
 
-    <nav class="dash-actions">
-      <router-link to="/admin/games/new" class="card dash-action dash-action-primary">
-        <span class="dash-action-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </span>
-        <span>
-          <span class="dash-action-title">Add Game</span>
-          <span class="dash-action-sub">Schedule a new matchup</span>
-        </span>
-      </router-link>
-      <router-link to="/admin/teams" class="card dash-action">
-        <span class="dash-action-count">{{ loaded ? teams.length : '–' }}</span>
-        <span>
-          <span class="dash-action-title">Teams</span>
-          <span class="dash-action-sub">Logos, colors, featured photos</span>
-        </span>
-      </router-link>
-      <router-link to="/admin/players" class="card dash-action">
-        <span class="dash-action-count">{{ playerCount ?? '–' }}</span>
-        <span>
-          <span class="dash-action-title">Players</span>
-          <span class="dash-action-sub">Rosters, numbers, photos</span>
-        </span>
-      </router-link>
-    </nav>
+    <SeasonSelect />
 
     <section>
       <div class="dash-games-head">
-        <h2 class="section-title">Games</h2>
+        <h2 class="section-title">Schedule</h2>
         <select v-model="teamFilter" class="dash-select" aria-label="Filter by team">
           <option value="all">All teams</option>
           <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>

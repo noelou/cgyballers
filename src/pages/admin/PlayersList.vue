@@ -1,21 +1,99 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import Avatar from '../../components/Avatar.vue'
 import TeamBadge from '../../components/TeamBadge.vue'
+import SeasonSelect from '../../components/SeasonSelect.vue'
+import { useSeasons } from '../../data/season'
 import './admin.css'
 
+const { active, title } = useSeasons()
 const teams = ref([])
 const players = ref([])
+const allTeams = ref([]) // every team: adding a player also puts their team in the season
+const allPlayers = ref([]) // every player ever added, to put one on this season's roster
 const loaded = ref(false)
 const search = ref('')
 const teamFilter = ref('all')
+const error = ref('')
+const addId = ref('')
+const addSearch = ref('')
+const addTeam = ref('')
+const addNumber = ref(null)
 
-onMounted(async () => {
-  const [teamsRes, playersRes] = await Promise.all([fetch('/api/teams'), fetch('/api/players')])
+async function load() {
+  if (!active.value) return
+  const id = active.value.id
+  const [teamsRes, playersRes, allRes, allTeamsRes] = await Promise.all([
+    fetch(`/api/teams?season=${id}`),
+    fetch(`/api/players?season=${id}`),
+    fetch('/api/players?all=1'),
+    fetch('/api/teams?all=1'),
+  ])
   teams.value = await teamsRes.json()
   players.value = await playersRes.json()
+  allPlayers.value = await allRes.json()
+  allTeams.value = await allTeamsRes.json()
+  if (teamFilter.value !== 'all' && !teams.value.some((t) => t.id === teamFilter.value)) teamFilter.value = 'all'
   loaded.value = true
+}
+watch(() => active.value?.id, load, { immediate: true })
+
+const notInSeason = computed(() => allPlayers.value.filter((p) => !players.value.some((x) => x.id === p.id)))
+const addMatches = computed(() => {
+  const q = addSearch.value.trim().toLowerCase()
+  // Everyone matching; people already on this season's roster are shown but can't be picked.
+  return allPlayers.value
+    .filter((p) => p.name.toLowerCase().includes(q))
+    .map((p) => ({ ...p, already: players.value.some((x) => x.id === p.id) }))
+    .sort((a, b) => a.already - b.already)
+    .slice(0, 8)
 })
+const pickedPlayer = computed(() => allPlayers.value.find((p) => p.id === addId.value))
+function pickPlayer(p) {
+  addId.value = p.id
+  addSearch.value = ''
+}
+
+// Picking someone suggests their latest team and number.
+watch(addId, (id) => {
+  const p = allPlayers.value.find((x) => x.id === id)
+  addNumber.value = p?.number ?? null
+  addTeam.value = allTeams.value.some((t) => t.id === p?.team) ? p.team : ''
+})
+
+async function send(url, method, body) {
+  error.value = ''
+  const res = await fetch(url, {
+    method,
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) {
+    error.value = (await res.json().catch(() => ({}))).error ?? 'Something went wrong'
+    return false
+  }
+  return true
+}
+
+async function addToSeason() {
+  if (!addId.value || !addTeam.value) return
+  const ok = await send(`/api/seasons/${active.value.id}/players`, 'POST', {
+    playerId: addId.value,
+    team: addTeam.value,
+    number: addNumber.value,
+  })
+  if (ok) {
+    addId.value = ''
+    addSearch.value = ''
+    await load()
+  }
+}
+
+async function removeFromSeason(p) {
+  if (!confirm(`Remove ${p.name} from ${title.value}? Their profile and other seasons are kept.`)) return
+  if (await send(`/api/seasons/${active.value.id}/players/${p.id}`, 'DELETE')) await load()
+}
 
 // Matches name or jersey number, e.g. "jess" or "23".
 function matches(p, q) {
@@ -44,10 +122,57 @@ const addPlayerLink = computed(() =>
 
 <template>
   <div class="container">
-    <router-link to="/admin" class="admin-back">&larr; Back to Dashboard</router-link>
+    <router-link to="/admin" class="admin-back">&larr; Back to Games</router-link>
     <div class="admin-list-head">
       <h1 class="admin-title">Players</h1>
       <router-link :to="addPlayerLink" class="btn btn-primary">+ Add Player</router-link>
+    </div>
+
+    <SeasonSelect />
+
+    <p v-if="error" class="admin-error">{{ error }}</p>
+
+    <div class="card add-box">
+      <div class="add-title">Add a player to {{ title }}</div>
+
+      <template v-if="!addId">
+        <label class="add-label" for="add-search">1. Type the player's name</label>
+        <input id="add-search" v-model="addSearch" type="search" class="admin-input" placeholder="Search players not in this season…" autocomplete="off" />
+        <ul v-if="addSearch.trim()" class="add-results">
+          <li v-for="p in addMatches" :key="p.id">
+            <button type="button" class="add-result" :disabled="p.already" @click="pickPlayer(p)">
+              <Avatar :name="p.name" :pic="p.pic" :size="28" />
+              <span>{{ p.name }}</span>
+              <span class="add-result-team">{{ p.already ? `Already in ${title}` : p.teamName }}</span>
+            </button>
+          </li>
+          <li v-if="!addMatches.length" class="add-none">
+            No one found in the whole player list. For a brand new player use <b>+ Add Player</b> at the top.
+          </li>
+        </ul>
+      </template>
+
+      <div v-else class="add-picked">
+        <div class="add-picked-name">
+          <Avatar :name="pickedPlayer.name" :pic="pickedPlayer.pic" :size="32" />
+          <b>{{ pickedPlayer.name }}</b>
+          <button type="button" class="players-clear" @click="addId = ''">Change</button>
+        </div>
+        <label class="add-label">
+          2. Team in {{ title }}
+          <select v-model="addTeam" class="admin-input">
+            <option value="" disabled>Choose a team…</option>
+            <option v-for="t in allTeams" :key="t.id" :value="t.id">
+              {{ t.name }}{{ teams.some((x) => x.id === t.id) ? '' : ' (will be added to the season)' }}
+            </option>
+          </select>
+        </label>
+        <label class="add-label">
+          3. Jersey number
+          <input v-model.number="addNumber" type="number" min="0" class="admin-input" placeholder="#" />
+        </label>
+        <button type="button" class="btn btn-primary" :disabled="!addTeam" @click="addToSeason">Add to {{ title }}</button>
+      </div>
     </div>
 
     <div class="admin-toolbar">
@@ -105,6 +230,7 @@ const addPlayerLink = computed(() =>
               <td class="players-pos">{{ p.positionLabel || p.position || '–' }}</td>
               <td style="text-align: right">
                 <router-link :to="`/admin/players/${p.id}/edit`" class="btn btn-sm">Edit</router-link>
+                <button type="button" class="btn btn-sm" style="margin-left: 6px" @click="removeFromSeason(p)">Remove</button>
               </td>
             </tr>
             <tr v-if="!t.players.length">
@@ -118,6 +244,85 @@ const addPlayerLink = computed(() =>
 </template>
 
 <style scoped>
+.add-box {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  margin: 16px 0;
+  max-width: 520px;
+}
+
+.add-title {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.add-label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.add-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.add-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-result:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.add-result:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+}
+
+.add-result-team {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.add-none {
+  padding: 10px 12px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.add-picked {
+  display: grid;
+  gap: 12px;
+}
+
+.add-picked-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .players-count {
   color: var(--text-muted);
   font-size: 13px;

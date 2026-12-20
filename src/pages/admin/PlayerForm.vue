@@ -2,9 +2,11 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../../components/Avatar.vue'
+import { useSeasons, seasonQuery } from '../../data/season'
 import './admin.css'
 
 const route = useRoute()
+const { active, title } = useSeasons()
 const router = useRouter()
 // undefined when adding a new player; set after the first save so a retry
 // (e.g. the photo upload failed) edits that player instead of adding a duplicate.
@@ -45,13 +47,15 @@ watch(position, (key) => {
 })
 
 onMounted(async () => {
-  const teamsRes = await fetch('/api/teams')
+  // Teams of the season being edited; team and number are per season.
+  const teamsRes = await fetch(`/api/teams?${seasonQuery()}`)
   teams.value = await teamsRes.json()
 
   if (isEdit.value) {
-    const res = await fetch('/api/players')
-    const players = await res.json()
-    const p = players.find((pl) => pl.id === playerId.value)
+    const res = await fetch(`/api/players?${seasonQuery()}`)
+    let p = (await res.json()).find((pl) => pl.id === playerId.value)
+    // Not on this season's roster: show their profile with their latest team.
+    if (!p) p = (await (await fetch('/api/players?all=1')).json()).find((pl) => pl.id === playerId.value)
     if (!p) {
       error.value = 'Player not found'
       return
@@ -116,6 +120,7 @@ async function submit() {
   saving.value = true
   error.value = ''
   const payload = {
+    season: active.value?.id,
     team: team.value,
     name: name.value,
     number: number.value,
@@ -158,6 +163,7 @@ async function submit() {
   <div class="container" style="max-width: 560px">
     <router-link to="/admin/players" class="admin-back">&larr; Back to Players</router-link>
     <h1 class="admin-title">{{ isEdit ? 'Edit Player' : 'Add Player' }}</h1>
+    <p class="admin-hint">Team and number are saved for <b>{{ title }}</b>.</p>
 
     <form @submit.prevent="submit" class="card admin-form">
       <div class="admin-field">

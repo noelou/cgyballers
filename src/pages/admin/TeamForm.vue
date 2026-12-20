@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useSeasons } from '../../data/season'
 import './admin.css'
 
 const route = useRoute()
+const { active } = useSeasons()
 const router = useRouter()
 // undefined when adding a new team. Set after the first save, so a retry
 // (e.g. the photo upload failed) edits that team instead of adding a duplicate.
@@ -26,7 +28,7 @@ const error = ref('')
 
 onMounted(async () => {
   if (!isEdit.value) return
-  const res = await fetch('/api/teams')
+  const res = await fetch('/api/teams?all=1')
   const teams = await res.json()
   const t = teams.find((team) => team.id === teamId.value)
   if (!t) {
@@ -98,7 +100,7 @@ async function submit() {
       method: isEdit.value ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, season: active.value?.id }),
     })
     if (!res.ok) {
       error.value = (await res.json()).error ?? 'Failed to save'

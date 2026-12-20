@@ -64,7 +64,7 @@ async function submit() {
 
 <template>
   <div class="container" style="max-width: 420px">
-    <router-link to="/admin" class="admin-back">&larr; Back to Dashboard</router-link>
+    <router-link to="/admin" class="admin-back">&larr; Back to Games</router-link>
 
     <div v-if="error" class="empty-state card">{{ error }}</div>
 

@@ -1,0 +1,159 @@
+.admin-shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.admin-side {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 22px 14px;
+  background: var(--bg-elevated);
+  border-right: 1px solid var(--border);
+}
+
+.admin-brand {
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px;
+  line-height: 1.1;
+}
+
+.admin-brand-name {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.admin-brand-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-nav-link {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.admin-nav-link:hover {
+  background: var(--bg-card-hover);
+  color: var(--text);
+}
+
+.admin-nav-link.is-active {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-text);
+}
+
+.admin-side-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-user {
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.admin-main {
+  min-width: 0;
+  overflow-x: clip;
+  padding: 32px 32px 64px;
+}
+
+/* Pages inside the shell use the full width next to the sidebar. */
+.admin-main .container {
+  max-width: 1000px;
+  padding: 0;
+  margin: 0;
+}
+
+@media (max-width: 800px) {
+  .admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-side {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 12px 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .admin-nav {
+    flex-direction: row;
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .admin-nav-link {
+    white-space: nowrap;
+  }
+
+  .admin-side-foot {
+    margin: 0 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .admin-side-foot .admin-user,
+  .admin-side-foot .admin-nav-link {
+    display: none;
+  }
+
+  .admin-main {
+    padding: 20px 14px 48px;
+  }
+}
+
+@media (max-width: 800px) {
+  .admin-main .dash-header,
+  .admin-main .dash-games-head,
+  .admin-main .admin-list-head {
+    flex-wrap: wrap;
+  }
+
+  .admin-main .season-bar-pick,
+  .admin-main .season-bar-group {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .admin-main .phase-toggle {
+    width: 100%;
+  }
+
+  .admin-main .phase-tab {
+    flex: 1;
+  }
+}
