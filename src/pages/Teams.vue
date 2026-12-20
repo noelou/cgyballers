@@ -1,11 +1,14 @@
 <script setup>
 import { computed } from 'vue'
 import TeamBadge from '../components/TeamBadge.vue'
-import { cachedJson } from '../data/apiCache'
+import { seasonJson, useSeasons } from '../data/season'
+import SeasonSelect from '../components/SeasonSelect.vue'
+import ComingSoon from '../components/ComingSoon.vue'
 import './Teams.css'
 
-const teamsEntry = cachedJson('/api/teams', [])
-const standingsEntry = cachedJson('/api/standings', [])
+const teamsEntry = seasonJson('/api/teams', [])
+const { title, rosterSoon: comingSoon } = useSeasons()
+const standingsEntry = seasonJson('/api/standings', [])
 const teams = teamsEntry.data
 const standings = standingsEntry.data
 const standingsByTeam = computed(() => Object.fromEntries(standings.value.map((s) => [s.team, s])))
@@ -15,9 +18,11 @@ const loading = computed(() => !teamsEntry.loaded.value || !standingsEntry.loade
 <template>
   <div class="container">
     <h1 class="section-title" style="font-size: 34px">Teams</h1>
-    <p class="section-sub">The 12 teams of Season 4.</p>
+    <p class="section-sub">Records for {{ title }}.</p>
+    <SeasonSelect />
 
-    <div v-if="loading" class="empty-state card">Loading&hellip;</div>
+    <ComingSoon v-if="comingSoon" />
+    <div v-else-if="loading" class="empty-state card">Loading&hellip;</div>
 
     <div v-else class="grid teams-grid">
       <router-link

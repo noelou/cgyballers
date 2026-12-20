@@ -5,13 +5,16 @@ import { pool } from '../../scripts/db.mjs';
 import { buildStandings } from '../../src/utils/standings.js';
 import { buildBracket, PHASES, phaseOfStage } from '../../src/utils/playoffs.js';
 import { buildPlayerStats } from '../../src/utils/playerStats.js';
+import { resolveSeasonId } from './seasons.mjs';
 
 const router = express.Router();
 
 // ?phase=elimination or ?phase=playoffs (play-in included) limits the stats
-// to that part of the season. Without it, every game counts.
+// to that part of the season. Without it, every game counts. ?season=5 picks
+// a season (default: the current one) on this and the routes below.
 router.get('/api/player-stats', async (req, res) => {
   const { phase } = req.query;
+  const seasonId = await resolveSeasonId(req);
   if (phase !== undefined && !PHASES.includes(phase)) {
     return res.status(400).json({ error: `phase must be one of: ${PHASES.join(', ')}` });
   }
@@ -19,13 +22,15 @@ router.get('/api/player-stats', async (req, res) => {
     SELECT bl.player_id AS "playerId", bl.pts, bl.reb, bl.ast, bl.blk, bl.stl, bl.tpa, bl.tpm, bl.fta, bl.ftm, g.stage
     FROM boxscore_lines bl
     JOIN games g ON g.id = bl.game_id
-  `);
+    WHERE g.season_id = $1
+  `, [seasonId]);
   const lines = phase ? result.rows.filter((l) => phaseOfStage(l.stage) === phase) : result.rows;
   res.json(buildPlayerStats(lines));
 });
 
 // Everything standings and the playoff bracket are computed from.
-async function loadStandingsInputs() {
+async function loadStandingsInputs(req) {
+  const seasonId = await resolveSeasonId(req);
   const teamsResult = await pool.query('SELECT id, name, color, ranked_last AS "rankedLast" FROM teams');
   const gamesResult = await pool.query(`
     SELECT
@@ -33,18 +38,23 @@ async function loadStandingsInputs() {
       home_team_id AS home, away_team_id AS away, status,
       home_score AS "homeScore", away_score AS "awayScore", winner
     FROM games
-  `);
-  return { teams: teamsResult.rows, games: gamesResult.rows };
+    WHERE season_id = $1
+  `, [seasonId]);
+  // Only teams that played (or are scheduled) in this season, so a season
+  // with no games yet has no teams (the site shows "coming soon").
+  const inSeason = new Set(gamesResult.rows.flatMap((g) => [g.home, g.away]));
+  const teams = teamsResult.rows.filter((t) => inSeason.has(t.id));
+  return { teams, games: gamesResult.rows };
 }
 
 router.get('/api/standings', async (req, res) => {
-  const { teams, games } = await loadStandingsInputs();
+  const { teams, games } = await loadStandingsInputs(req);
   res.json(buildStandings(games, teams));
 });
 
 // The playoff bracket: seeded from the standings, advanced by playoff games.
 router.get('/api/playoffs', async (req, res) => {
-  const { teams, games } = await loadStandingsInputs();
+  const { teams, games } = await loadStandingsInputs(req);
   res.json(buildBracket(buildStandings(games, teams), games));
 });
 

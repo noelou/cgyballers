@@ -1,0 +1,65 @@
+/* Category buttons and the Season dropdown, side by side in one bordered box.
+   Every control is the same height as the site's inputs and buttons. */
+.season-bar {
+  --control-h: 42px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 12px 20px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px 0 24px;
+  padding: 12px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.season-bar .phase-tab {
+  height: var(--control-h);
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.season-bar-group,
+.season-bar-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.season-bar-pick {
+  min-width: 200px;
+}
+
+.season-bar-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.season-bar select {
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-sizing: border-box;
+  height: var(--control-h);
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .season-bar {
+    width: 100%;
+  }
+
+  .season-bar-pick {
+    width: 100%;
+  }
+}

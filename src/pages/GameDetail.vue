@@ -1,14 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
-import teams from '../data/teams.json'
+import { teamById } from '../data/teams'
 import TeamBadge from '../components/TeamBadge.vue'
 import { sumLines } from '../utils/boxscores'
 import { formatDate, formatTime } from '../utils/date'
 import { setPageMeta } from '../utils/seo'
 import './GameDetail.css'
 
-const teamById = Object.fromEntries(teams.map((t) => [t.id, t]))
 
 const STAT_COLS = [
   ['pts', 'PTS'],

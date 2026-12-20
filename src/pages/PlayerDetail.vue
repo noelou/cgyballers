@@ -1,36 +1,26 @@
 <script setup>
 import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
-import teams from '../data/teams.json'
+import { teamById } from '../data/teams'
 import Avatar from '../components/Avatar.vue'
-import PhaseToggle from '../components/PhaseToggle.vue'
-import { cachedJson } from '../data/apiCache'
-import { useStatsPhase } from '../data/statsPhase'
+import { seasonJson } from '../data/season'
+import { useSeasonStats } from '../data/seasonStats'
+import SeasonSelect from '../components/SeasonSelect.vue'
 import { getStats } from '../utils/playerStats'
 import { setPageMeta } from '../utils/seo'
 import './PlayerDetail.css'
 
-const teamById = Object.fromEntries(teams.map((t) => [t.id, t]))
 
 const route = useRoute()
 
-const playersEntry = cachedJson('/api/players', [])
-const { phase, hasPlayoffs, stats: playerStats, eliminationStats, loaded: statsLoaded } = useStatsPhase()
-const teamsEntry = cachedJson('/api/teams', [])
+const playersEntry = seasonJson('/api/players', [])
+const { stats: playerStats, loaded: statsLoaded } = useSeasonStats()
 const players = playersEntry.data
-const loading = computed(() => !playersEntry.loaded.value || !statsLoaded.value || !teamsEntry.loaded.value)
+const loading = computed(() => !playersEntry.loaded.value || !statsLoaded.value)
 
 const player = computed(() => players.value.find((p) => p.id === route.params.playerId))
 const team = computed(() => (player.value ? teamById[player.value.team] : null))
-// A team that backed out (rankedLast) has no playoffs, so only its
-// elimination round stats are shown.
-const backedOut = computed(() => !!teamsEntry.data.value.find((t) => t.id === player.value?.team)?.rankedLast)
-const shownPhase = computed(() => (backedOut.value ? 'elimination' : phase.value))
-const stats = computed(() =>
-  player.value
-    ? getStats(shownPhase.value === 'playoffs' ? playerStats.value : eliminationStats.value, player.value.id)
-    : null
-)
+const stats = computed(() => (player.value ? getStats(playerStats.value, player.value.id) : null))
 
 const dash = (v) => (stats.value.gp ? v : '—')
 const pctText = (v) => (v == null ? '—' : `${v}%`)
@@ -55,8 +45,7 @@ watchEffect(() => {
   if (!p) return
   const teamName = team.value?.name ?? p.teamName
   const num = p.number != null ? ` #${p.number}` : ''
-  // Search results describe the regular season, whichever tab is open.
-  const s = getStats(eliminationStats.value, p.id)
+  const s = getStats(playerStats.value, p.id)
   const line = s.gp
     ? ` Season averages: ${s.ppg} PPG, ${s.rpg} RPG, ${s.apg} APG in ${s.gp} games.`
     : ''
@@ -95,7 +84,7 @@ watchEffect(() => {
       </div>
     </div>
 
-    <PhaseToggle v-if="hasPlayoffs && !backedOut" v-model="phase" class="player-phase" />
+    <SeasonSelect />
 
     <div class="player-stat-strip">
       <div v-for="block in statBlocks" :key="block.label" class="card player-stat-block">
@@ -106,10 +95,8 @@ watchEffect(() => {
     <p class="player-stat-note">
       {{
         stats.gp
-          ? `${shownPhase === 'playoffs' ? 'Playoff' : 'Elimination round'} averages from ${stats.gp} game${stats.gp > 1 ? 's' : ''}.`
-          : shownPhase === 'playoffs'
-            ? 'No playoff games recorded yet.'
-            : 'No games recorded yet this season.'
+          ? `Season averages from ${stats.gp} game${stats.gp > 1 ? 's' : ''}, elimination round and playoffs combined.`
+          : 'No games recorded yet this season.'
       }}
     </p>
   </div>

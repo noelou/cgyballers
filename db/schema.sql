@@ -29,6 +29,35 @@ CREATE TABLE players (
 
 CREATE INDEX idx_players_team_id ON players(team_id);
 
+-- A season (e.g. 'Season 4, Amlans Cup'). Games belong to one season; teams and
+-- players carry over between seasons. Exactly one season is_current.
+CREATE TABLE seasons (
+  id         integer PRIMARY KEY,       -- internal key; (number, division) is what people see
+  number     integer NOT NULL,          -- the season number, e.g. 4
+  name       text NOT NULL,
+  division   text NOT NULL DEFAULT 'open',   -- 'open' (Open Age) or '40up' (40 Up)
+  is_current boolean NOT NULL DEFAULT false
+);
+CREATE UNIQUE INDEX one_current_season ON seasons (is_current) WHERE is_current;
+CREATE UNIQUE INDEX one_season_per_division ON seasons (number, division);
+
+-- Which teams are in a season, and which players are on which team (and
+-- number) that season. A player profile (players) is shared across seasons.
+CREATE TABLE season_teams (
+  season_id integer NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  team_id   text    NOT NULL REFERENCES teams(id)   ON DELETE CASCADE,
+  PRIMARY KEY (season_id, team_id)
+);
+
+CREATE TABLE season_players (
+  season_id integer NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  player_id text    NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  team_id   text    NOT NULL REFERENCES teams(id)   ON DELETE CASCADE,
+  number    integer,
+  PRIMARY KEY (season_id, player_id)
+);
+CREATE INDEX idx_season_players_team ON season_players(season_id, team_id);
+
 CREATE TABLE games (
   id               text PRIMARY KEY,        -- e.g. 'g1'
   date             date NOT NULL,
@@ -43,10 +72,12 @@ CREATE TABLE games (
   boxscore_source  text,                    -- path to the source image, if any
   -- Which part of the season: 'elimination' (round robin, counts toward
   -- standings), or a playoff round: 'playin', 'qf', 'sf', 'final'.
-  stage            text NOT NULL DEFAULT 'elimination'
+  stage            text NOT NULL DEFAULT 'elimination',
+  season_id        integer NOT NULL REFERENCES seasons(id)
 );
 
 CREATE INDEX idx_games_date ON games(date);
+CREATE INDEX idx_games_season_id ON games(season_id);
 CREATE INDEX idx_games_home_team_id ON games(home_team_id);
 CREATE INDEX idx_games_away_team_id ON games(away_team_id);
 

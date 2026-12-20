@@ -3,10 +3,13 @@ import express from 'express';
 import { pool } from '../../scripts/db.mjs';
 import { STAGES } from '../../src/utils/playoffs.js';
 import { requireAuth } from '../auth.mjs';
+import { resolveSeasonId } from './seasons.mjs';
 
 const router = express.Router();
 
+// ?season=5 picks a season; without it, the current season.
 router.get('/api/games', async (req, res) => {
+  const seasonId = await resolveSeasonId(req);
   const result = await pool.query(`
     SELECT
       g.id, g.date::text AS date, g.time, g.venue,
@@ -18,8 +21,9 @@ router.get('/api/games', async (req, res) => {
     FROM games g
     JOIN teams ht ON ht.id = g.home_team_id
     JOIN teams at ON at.id = g.away_team_id
+    WHERE g.season_id = $1
     ORDER BY g.date, g.time
-  `);
+  `, [seasonId]);
   res.json(result.rows);
 });
 
@@ -34,7 +38,7 @@ async function generateGameId() {
 
 // Adds a brand-new game to the schedule. Requires login.
 router.post('/api/games', requireAuth, async (req, res) => {
-  const { date, time, venue, home, away, stage = 'elimination' } = req.body;
+  const { date, time, venue, home, away, stage = 'elimination', season, category } = req.body;
 
   if (!date || !time || !home || !away) {
     return res.status(400).json({ error: 'date, time, home, and away are required' });
@@ -51,11 +55,15 @@ router.post('/api/games', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Unknown team' });
   }
 
+  // New games go into the season picked in the admin (default: the current one).
+  const seasonId = await resolveSeasonId({ query: { season, category } });
+  if (seasonId === null) return res.status(400).json({ error: 'Create a season first' });
+
   const id = await generateGameId();
   await pool.query(
-    `INSERT INTO games (id, date, time, venue, home_team_id, away_team_id, status, stage)
-     VALUES ($1, $2, $3, $4, $5, $6, 'scheduled', $7)`,
-    [id, date, time, venue || null, home, away, stage]
+    `INSERT INTO games (id, date, time, venue, home_team_id, away_team_id, status, stage, season_id)
+     VALUES ($1, $2, $3, $4, $5, $6, 'scheduled', $7, $8)`,
+    [id, date, time, venue || null, home, away, stage, seasonId]
   );
 
   res.status(201).json({ id });
@@ -133,7 +141,7 @@ router.put('/api/games/:gameId/status', requireAuth, async (req, res) => {
     return res.status(400).json({ error: `stage must be one of: ${STAGES.join(', ')}` });
   }
 
-  const gameResult = await pool.query('SELECT home_team_id AS home, away_team_id AS away FROM games WHERE id = $1', [
+  const gameResult = await pool.query('SELECT home_team_id AS home, away_team_id AS away, season_id AS "seasonId" FROM games WHERE id = $1', [
     gameId,
   ]);
   const game = gameResult.rows[0];
@@ -168,7 +176,7 @@ router.get('/api/games/:gameId/boxscore', async (req, res) => {
     `SELECT g.id, g.date::text AS date, g.time, g.venue,
             g.home_team_id AS home, ht.name AS "homeName",
             g.away_team_id AS away, at.name AS "awayName", g.status,
-            g.home_score AS "homeScore", g.away_score AS "awayScore"
+            g.home_score AS "homeScore", g.away_score AS "awayScore", g.season_id AS "seasonId"
      FROM games g
      JOIN teams ht ON ht.id = g.home_team_id
      JOIN teams at ON at.id = g.away_team_id
@@ -179,9 +187,10 @@ router.get('/api/games/:gameId/boxscore', async (req, res) => {
   if (!game) return res.status(404).json({ error: 'Game not found' });
 
   const rosterResult = await pool.query(
-    `SELECT id, name, number, team_id AS team FROM players
-     WHERE team_id IN ($1, $2) ORDER BY team_id, number`,
-    [game.home, game.away]
+    `SELECT p.id, p.name, sp.number, sp.team_id AS team
+     FROM season_players sp JOIN players p ON p.id = sp.player_id
+     WHERE sp.season_id = $3 AND sp.team_id IN ($1, $2) ORDER BY sp.team_id, sp.number`,
+    [game.home, game.away, game.seasonId]
   );
 
   const linesResult = await pool.query(
@@ -210,10 +219,10 @@ router.post('/api/games/:gameId/boxscore', requireAuth, async (req, res) => {
   const game = gameResult.rows[0];
   if (!game) return res.status(404).json({ error: 'Game not found' });
 
-  const rosterResult = await pool.query('SELECT id, team_id AS team FROM players WHERE team_id IN ($1, $2)', [
-    game.home,
-    game.away,
-  ]);
+  const rosterResult = await pool.query(
+    'SELECT player_id AS id, team_id AS team FROM season_players WHERE season_id = $3 AND team_id IN ($1, $2)',
+    [game.home, game.away, game.seasonId]
+  );
   const teamOf = Object.fromEntries(rosterResult.rows.map((p) => [p.id, p.team]));
 
   const client = await pool.connect();

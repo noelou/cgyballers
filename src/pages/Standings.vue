@@ -1,10 +1,13 @@
 <script setup>
 import { computed } from 'vue'
-import teams from '../data/teams.json'
+import { teams } from '../data/teams'
 import TeamBadge from '../components/TeamBadge.vue'
-import { cachedJson } from '../data/apiCache'
+import { seasonJson, useSeasons } from '../data/season'
+import SeasonSelect from '../components/SeasonSelect.vue'
+import ComingSoon from '../components/ComingSoon.vue'
 
-const standingsEntry = cachedJson('/api/standings', [])
+const { title, comingSoon } = useSeasons()
+const standingsEntry = seasonJson('/api/standings', [])
 const standings = standingsEntry.data
 const loading = computed(() => !standingsEntry.loaded.value)
 // Teams the league ruled to the bottom (admin: Edit Team > Rank last).
@@ -14,9 +17,11 @@ const rankedLast = computed(() => standings.value.filter((r) => r.rankedLast))
 <template>
   <div class="container">
     <h1 class="section-title" style="font-size: 34px">Standings</h1>
-    <p class="section-sub">Season 4, Amlans Cup.</p>
+    <p class="section-sub">{{ title }}.</p>
+    <SeasonSelect />
 
-    <div v-if="loading" class="empty-state card">Loading&hellip;</div>
+    <ComingSoon v-if="comingSoon" />
+    <div v-else-if="loading" class="empty-state card">Loading&hellip;</div>
 
     <div v-else class="card table-scroll">
       <table>
@@ -49,7 +54,7 @@ const rankedLast = computed(() => standings.value.filter((r) => r.rankedLast))
       </table>
     </div>
 
-    <p v-if="!loading && rankedLast.length" class="section-sub" style="margin-top: 12px">
+    <p v-if="!comingSoon && !loading && rankedLast.length" class="section-sub" style="margin-top: 12px">
       * {{ rankedLast.map((r) => r.name).join(', ') }}
       {{ rankedLast.length === 1 ? 'is' : 'are' }} ranked last by league ruling for backing out,
       regardless of win&ndash;loss record.

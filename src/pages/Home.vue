@@ -1,13 +1,13 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import teams from '../data/teams.json'
+import { teamById } from '../data/teams'
 import TeamBadge from '../components/TeamBadge.vue'
 import Avatar from '../components/Avatar.vue'
 import MatchupCard from '../components/MatchupCard.vue'
-import PhaseToggle from '../components/PhaseToggle.vue'
 import { cachedJson } from '../data/apiCache'
-import { useStatsPhase } from '../data/statsPhase'
-import { buildLeaders, minGpFor, MIN_GP, REBOUND_MIN_GP } from '../utils/leaders'
+import { seasonJson } from '../data/season'
+import { useSeasonStats } from '../data/seasonStats'
+import { buildLeaders, MIN_GP, REBOUND_MIN_GP } from '../utils/leaders'
 import { formatDate as formatDateLong, formatDateShort as formatDate } from '../utils/date'
 import { STAGE_LABELS } from '../utils/playoffs'
 import './Home.css'
@@ -16,7 +16,6 @@ const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61562394387119'
 const FACEBOOK_ICON =
   'M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z'
 
-const teamById = Object.fromEntries(teams.map((t) => [t.id, t]))
 
 const LEADER_CATS = [
   { key: 'ppg', label: 'Points', fmt: (p) => p.value.toFixed(1) },
@@ -33,8 +32,8 @@ const todayStr = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
 
 const gamesEntry = cachedJson('/api/games', [])
 const standingsEntry = cachedJson('/api/standings', [])
-const playersEntry = cachedJson('/api/players', [])
-const { phase, hasPlayoffs, playoffMin, stats: playerStats, loaded: statsLoaded } = useStatsPhase()
+const playersEntry = seasonJson('/api/players', [], { current: true })
+const { stats: playerStats, loaded: statsLoaded } = useSeasonStats({ current: true })
 // Only needed for the featured photos (editable in the admin); everything
 // else about a team still comes from teams.json.
 const teamsEntry = cachedJson('/api/teams', [])
@@ -170,17 +169,13 @@ const leaderRows = computed(() =>
         playerStats.value,
         c.key,
         3,
-        minGpFor(phase.value, c.minGp ?? MIN_GP, { playoffMin: playoffMin.value, total: c.total })
+        c.minGp ?? MIN_GP
       ),
     }))
     .filter((c) => c.top.length > 0)
 )
 
-const leadersSub = computed(() =>
-  phase.value === 'playoffs'
-    ? `Playoff leaders, play-in included · averages need ${playoffMin.value}+ ${playoffMin.value === 1 ? 'game' : 'games'}`
-    : 'Elimination round leaders · qualified players only'
-)
+const leadersSub = 'Elimination round and playoffs combined · qualified players only'
 </script>
 
 <template>
@@ -371,14 +366,13 @@ const leadersSub = computed(() =>
       </div>
     </section>
 
-    <section v-if="leaderRows.length > 0 || hasPlayoffs" style="margin-bottom: 20px">
+    <section v-if="leaderRows.length > 0" style="margin-bottom: 20px">
       <div class="card home-block">
         <div class="leaders-header">
           <div>
             <div class="section-title">League Leaders</div>
             <div class="section-sub">{{ leadersSub }}</div>
           </div>
-          <PhaseToggle v-if="hasPlayoffs" v-model="phase" />
         </div>
         <p v-if="leaderRows.length === 0" style="color: var(--text-muted)">No stats yet.</p>
         <div class="leader-list">

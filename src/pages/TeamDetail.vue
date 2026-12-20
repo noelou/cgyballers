@@ -1,12 +1,12 @@
 <script setup>
 import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
-import teams from '../data/teams.json'
+import { teams, teamsLoaded } from '../data/teams'
 import Avatar from '../components/Avatar.vue'
 import TeamBadge from '../components/TeamBadge.vue'
-import PhaseToggle from '../components/PhaseToggle.vue'
-import { cachedJson } from '../data/apiCache'
-import { useStatsPhase } from '../data/statsPhase'
+import { seasonJson } from '../data/season'
+import SeasonSelect from '../components/SeasonSelect.vue'
+import { useSeasonStats } from '../data/seasonStats'
 import { getStats } from '../utils/playerStats'
 import { formatDateShort, formatTime } from '../utils/date'
 import { setPageMeta } from '../utils/seo'
@@ -15,10 +15,10 @@ import './TeamDetail.css'
 const route = useRoute()
 const team = computed(() => teams.find((t) => t.id === route.params.teamId))
 
-const standingsEntry = cachedJson('/api/standings', [])
-const gamesEntry = cachedJson('/api/games', [])
-const playersEntry = cachedJson('/api/players', [])
-const { phase, hasPlayoffs, stats: playerStats, eliminationStats, loaded: statsLoaded } = useStatsPhase()
+const standingsEntry = seasonJson('/api/standings', [])
+const gamesEntry = seasonJson('/api/games', [])
+const playersEntry = seasonJson('/api/players', [])
+const { stats: playerStats, loaded: statsLoaded } = useSeasonStats()
 const standings = standingsEntry.data
 const schedule = gamesEntry.data
 const players = playersEntry.data
@@ -42,13 +42,8 @@ const games = computed(() => {
     .sort((a, b) => a.date.localeCompare(b.date))
 })
 
-// A team that backed out (rankedLast) has no playoffs, so only its
-// elimination round stats are shown.
-const backedOut = computed(() => !!record.value?.rankedLast)
-const shownPhase = computed(() => (backedOut.value ? 'elimination' : phase.value))
-
 function rosterStats(playerId) {
-  return getStats(shownPhase.value === 'playoffs' ? playerStats.value : eliminationStats.value, playerId)
+  return getStats(playerStats.value, playerId)
 }
 
 function gameRow(g) {
@@ -73,7 +68,11 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div v-if="!team" class="container">
+  <div v-if="!team && !teamsLoaded" class="container">
+    <div class="empty-state card">Loading&hellip;</div>
+  </div>
+
+  <div v-else-if="!team" class="container">
     <div class="empty-state card">
       <p>Team not found.</p>
       <router-link to="/teams" class="btn">Back to Teams</router-link>
@@ -97,6 +96,7 @@ watchEffect(() => {
     </div>
 
     <div class="section-title" style="font-size: 18px; margin-top: 32px">Games</div>
+    <SeasonSelect />
     <div v-if="loading" class="empty-state card">Loading&hellip;</div>
     <div v-else class="card table-scroll">
       <table>
@@ -144,7 +144,6 @@ watchEffect(() => {
 
     <div class="roster-header">
       <div class="section-title" style="font-size: 18px">Roster</div>
-      <PhaseToggle v-if="hasPlayoffs && !backedOut" v-model="phase" />
     </div>
     <div v-if="loading" class="empty-state card">Loading&hellip;</div>
     <div v-else class="grid team-roster-grid">
@@ -153,7 +152,7 @@ watchEffect(() => {
         <div>
           <div class="roster-name">{{ p.name }}</div>
           <div class="roster-meta">
-            {{ rosterStats(p.id).gp ? `${rosterStats(p.id).ppg} PPG` : shownPhase === 'playoffs' ? 'No playoff games' : 'No games' }}
+            {{ rosterStats(p.id).gp ? `${rosterStats(p.id).ppg} PPG` : 'No games' }}
           </div>
         </div>
       </router-link>

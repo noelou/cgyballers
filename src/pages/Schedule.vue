@@ -1,15 +1,17 @@
 <script setup>
 import { computed, ref } from 'vue'
-import teams from '../data/teams.json'
+import { teams, teamById } from '../data/teams'
 import TeamBadge from '../components/TeamBadge.vue'
-import { cachedJson } from '../data/apiCache'
+import { seasonJson, useSeasons } from '../data/season'
+import SeasonSelect from '../components/SeasonSelect.vue'
+import ComingSoon from '../components/ComingSoon.vue'
 import { formatDate, formatTime } from '../utils/date'
 import { STAGE_LABELS } from '../utils/playoffs'
 import './Schedule.css'
 
-const teamById = Object.fromEntries(teams.map((t) => [t.id, t]))
 
-const gamesEntry = cachedJson('/api/games', [])
+const { title, comingSoon } = useSeasons()
+const gamesEntry = seasonJson('/api/games', [])
 const schedule = gamesEntry.data
 const loading = computed(() => !gamesEntry.loaded.value)
 const teamFilter = ref('all')
@@ -44,9 +46,12 @@ function lost(g, side) {
 <template>
   <div class="container">
     <h1 class="section-title" style="font-size: 34px">Schedule</h1>
-    <p class="section-sub">Season 4, Amlans Cup. All games and results.</p>
+    <p class="section-sub">{{ title }}. All games and results.</p>
+    <SeasonSelect />
 
-    <div class="schedule-filters">
+    <ComingSoon v-if="comingSoon" />
+
+    <div v-if="!comingSoon" class="schedule-filters">
       <select v-model="teamFilter">
         <option value="all">All Teams</option>
         <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>
@@ -60,7 +65,8 @@ function lost(g, side) {
       </select>
     </div>
 
-    <div v-if="loading" class="empty-state card">Loading&hellip;</div>
+    <div v-if="comingSoon" />
+    <div v-else-if="loading" class="empty-state card">Loading&hellip;</div>
     <div v-else-if="grouped.length === 0" class="empty-state card">No games match these filters.</div>
 
     <div v-else class="schedule-list">

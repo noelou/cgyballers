@@ -7,20 +7,36 @@ import { pool } from '../../scripts/db.mjs';
 import { requireAuth } from '../auth.mjs';
 import { acceptPhoto, PLAYER_PHOTO_DIR } from '../uploads.mjs';
 import { slugify } from '../slugify.mjs';
+import { resolveSeasonId } from './seasons.mjs';
 
 const router = express.Router();
 
+// The players of one season (?category=open&season=5, default: the current
+// season), with the team and number they had that season. ?all=1 lists every
+// player ever added, with their latest team and number (for the admin).
 router.get('/api/players', async (req, res) => {
-  const result = await pool.query(`
-    SELECT
-      p.id, p.name, p.team_id AS team, t.name AS "teamName",
-      p.number, p.position, p.position_label AS "positionLabel",
+  const columns = `
+      p.id, p.name, p.position, p.position_label AS "positionLabel",
       p.height_cm AS "heightCm", p.height_display AS "heightDisplay",
-      p.weight_kg AS "weightKg", p.age, p.experience, p.pic
-    FROM players p
-    JOIN teams t ON t.id = p.team_id
+      p.weight_kg AS "weightKg", p.age, p.experience, p.pic`;
+  if (req.query.all) {
+    const result = await pool.query(`
+      SELECT ${columns}, p.team_id AS team, t.name AS "teamName", p.number
+      FROM players p
+      JOIN teams t ON t.id = p.team_id
+      ORDER BY p.name
+    `);
+    return res.json(result.rows);
+  }
+  const seasonId = await resolveSeasonId(req);
+  const result = await pool.query(`
+    SELECT ${columns}, sp.team_id AS team, t.name AS "teamName", sp.number
+    FROM season_players sp
+    JOIN players p ON p.id = sp.player_id
+    JOIN teams t ON t.id = sp.team_id
+    WHERE sp.season_id = $1
     ORDER BY p.name
-  `);
+  `, [seasonId]);
   res.json(result.rows);
 });
 
@@ -42,7 +58,7 @@ async function generatePlayerId(team, name) {
 
 // Creates a new player on a team's roster. Requires login.
 router.post('/api/players', requireAuth, async (req, res) => {
-  const { team, name, number, position, positionLabel, heightCm, heightDisplay, weightKg, age, experience, pic } =
+  const { team, name, number, position, positionLabel, heightCm, heightDisplay, weightKg, age, experience, pic, season } =
     req.body;
 
   if (!team || !name) {
@@ -61,13 +77,21 @@ router.post('/api/players', requireAuth, async (req, res) => {
     [id, team, name, number || null, position || null, positionLabel || null, heightCm || null, heightDisplay || null, weightKg || null, age || null, experience || null, pic || null]
   );
 
+  // Also put them on that season's roster (default: the current season).
+  const seasonId = await resolveSeasonId({ query: { season } });
+  if (seasonId !== null) {
+    await pool.query('INSERT INTO season_teams (season_id, team_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [seasonId, team]);
+    await pool.query('INSERT INTO season_players (season_id, player_id, team_id, number) VALUES ($1, $2, $3, $4)',
+      [seasonId, id, team, number || null]);
+  }
+
   res.status(201).json({ id });
 });
 
 // Edits an existing player. Requires login.
 router.put('/api/players/:playerId', requireAuth, async (req, res) => {
   const { playerId } = req.params;
-  const { team, name, number, position, positionLabel, heightCm, heightDisplay, weightKg, age, experience, pic } =
+  const { team, name, number, position, positionLabel, heightCm, heightDisplay, weightKg, age, experience, pic, season } =
     req.body;
 
   if (!team || !name) {
@@ -84,6 +108,13 @@ router.put('/api/players/:playerId', requireAuth, async (req, res) => {
   );
 
   if (result.rows.length === 0) return res.status(404).json({ error: 'Player not found' });
+
+  // Team and number are per season: change them in the season being edited.
+  if (season !== undefined && season !== null) {
+    const seasonId = await resolveSeasonId({ query: { season } });
+    await pool.query('UPDATE season_players SET team_id = $1, number = $2 WHERE season_id = $3 AND player_id = $4',
+      [team, number || null, seasonId, playerId]);
+  }
   res.json({ id: playerId });
 });
 

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import teams from '../data/teams.json'
+import { teamById } from '../data/teams'
 import TeamBadge from './TeamBadge.vue'
 import { STAGE_LABELS } from '../utils/playoffs'
 import { formatDate } from '../utils/date'
@@ -10,7 +10,6 @@ const props = defineProps({
   series: { type: Array, required: true },
 })
 
-const teamById = Object.fromEntries(teams.map((t) => [t.id, t]))
 
 const COLUMNS = ['playin', 'qf', 'sf', 'final']
 
